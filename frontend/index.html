@@ -1,0 +1,550 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Case File — Evidence-Grounded Intelligence Reports</title>
+<meta name="description" content="Case File retrieves the evidence, drafts the report, and stamps anything it can't confirm. An intelligence research workbench for evidence-grounded subject reports.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@400;500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Hallmark · macrostructure: custom-bespoke (Wandr-derived section rhythm) · theme: Case File dossier (locked, sourced from frontend/app.html) · genre: editorial · nav: masthead · footer: statement/colophon · anchor hue: warm ochre/rust */
+:root {
+  /* -- locked palette, carried over from app.html -- */
+  --ink: #12161c;
+  --ink-2: #1a212a;
+  --ink-3: #232b36;
+  --line: #2c3542;
+  --paper: #f6f1e6;
+  --paper-line: #ded4bc;
+  --ink-text: #24261f;
+  --ochre: #c97a33;
+  --ochre-dark: #a5601f;
+  --rust: #b23a2c;
+  --slate: #8b94a3;
+  --slate-dim: #5c6472;
+  --green: #2d5a27;
+  --green-text: #7bc47f;
+
+  /* -- new tokens for the landing page -- */
+  --space-3xs: 0.25rem;
+  --space-2xs: 0.5rem;
+  --space-xs: 0.75rem;
+  --space-sm: 1rem;
+  --space-md: 1.5rem;
+  --space-lg: 2rem;
+  --space-xl: 3rem;
+  --space-2xl: 4rem;
+  --space-3xl: 6rem;
+  --space-4xl: 8rem;
+
+  --text-display: clamp(2.75rem, 4.5vw + 1.2rem, 4.5rem);
+  --text-h2: clamp(1.75rem, 1.6vw + 1.2rem, 2.5rem);
+  --text-h3: 1.15rem;
+
+  --radius-sm: 3px;
+  --radius-md: 6px;
+
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-fast: 150ms;
+  --dur-base: 220ms;
+
+  --measure: 62ch;
+  --container: 1180px;
+}
+
+* { box-sizing: border-box; }
+html { overflow-x: clip; scroll-behavior: smooth; }
+body { overflow-x: clip; margin: 0; padding: 0; background: var(--ink); color: #e7e9ec; font-family: 'IBM Plex Sans', system-ui, sans-serif; line-height: 1.5; }
+h1, h2, h3 { font-family: 'Spectral', Georgia, serif; font-weight: 600; font-style: normal; margin: 0; overflow-wrap: anywhere; }
+p { margin: 0; }
+a { color: inherit; }
+img { max-width: 100%; display: block; }
+button { font-family: inherit; }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
+
+/* -- subtle full-page evidence-board background, fixed, low opacity -- */
+.bg-photo {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  background-image: url('assets/hero-evidence-board.png');
+  background-size: cover;
+  background-position: center 35%;
+  opacity: 0.16;
+  filter: grayscale(0.35) sepia(0.08) contrast(1.05);
+  pointer-events: none;
+}
+.bg-photo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(18,22,28,0.55) 0%, rgba(18,22,28,0.15) 30%, rgba(18,22,28,0.15) 70%, rgba(18,22,28,0.65) 100%);
+}
+.page { position: relative; z-index: 1; }
+
+.container { max-width: var(--container); margin: 0 auto; padding: 0 var(--space-lg); }
+@media (max-width: 640px) { .container { padding: 0 var(--space-md); } }
+
+.kicker { font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--rust); margin-bottom: var(--space-2xs); }
+.section-head { max-width: 640px; margin-bottom: var(--space-xl); }
+.section-head.center { max-width: 640px; margin-left: auto; margin-right: auto; text-align: center; }
+.section-head h2 { font-size: var(--text-h2); line-height: 1.15; margin-bottom: var(--space-sm); }
+.section-desc { color: var(--slate); font-size: 15px; line-height: 1.6; max-width: var(--measure); }
+.section { padding: var(--space-3xl) 0; }
+
+/* -- buttons -- */
+.btn-primary, .btn-secondary, .tier-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: 'IBM Plex Sans', sans-serif;
+  font-weight: 600;
+  font-size: 14.5px;
+  text-decoration: none;
+  border-radius: var(--radius-sm);
+  padding: 12px 22px;
+  cursor: pointer;
+  border: 1px solid transparent;
+  transition: transform var(--dur-fast) var(--ease-out), background var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out);
+  white-space: nowrap;
+}
+.btn-primary { background: var(--ochre); color: #16130d; }
+.btn-primary:hover { background: var(--ochre-dark); transform: translateY(-1px); }
+.btn-primary:focus-visible { outline: 2px solid var(--ochre); outline-offset: 2px; }
+.btn-secondary { background: none; border-color: var(--line); color: var(--slate); }
+.btn-secondary:hover { border-color: var(--ochre); color: var(--ochre); transform: translateY(-1px); }
+.btn-secondary:focus-visible { outline: 2px solid var(--ochre); outline-offset: 2px; }
+.btn-large { padding: 14px 30px; font-size: 15.5px; }
+
+/* ============ MASTHEAD NAV ============ */
+.masthead { border-bottom: 2px solid var(--ink-text); background: var(--ink); }
+.masthead-top { text-align: center; padding: var(--space-lg) var(--space-lg) var(--space-sm); }
+.wordmark { font-family: 'Spectral', Georgia, serif; font-size: 34px; font-weight: 700; text-decoration: none; letter-spacing: 0.01em; }
+.masthead-tagline { font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.16em; text-transform: uppercase; color: var(--slate); margin-top: 6px; }
+.masthead-nav { border-top: 1px solid var(--line); display: flex; align-items: center; justify-content: center; gap: var(--space-lg); padding: var(--space-sm) var(--space-lg); position: relative; }
+.nav-links { display: flex; gap: var(--space-lg); }
+.nav-links a { font-family: 'IBM Plex Mono', monospace; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: var(--slate); text-decoration: none; padding: 4px 0; border-bottom: 1px solid transparent; transition: color var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out); }
+.nav-links a:hover { color: var(--ochre); border-color: var(--ochre); }
+.nav-links a:focus-visible { outline: 2px solid var(--ochre); outline-offset: 3px; }
+.nav-cta { position: absolute; right: var(--space-lg); top: 50%; transform: translateY(-50%); font-family: 'IBM Plex Mono', monospace; font-size: 12px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--ink); background: var(--ochre); text-decoration: none; padding: 8px 16px; border-radius: var(--radius-sm); transition: background var(--dur-base) var(--ease-out); }
+.nav-cta:hover { background: var(--ochre-dark); }
+.nav-cta:focus-visible { outline: 2px solid var(--paper); outline-offset: 2px; }
+.nav-toggle { display: none; background: none; border: 1px solid var(--line); color: var(--slate); font-family: 'IBM Plex Mono', monospace; font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; padding: 6px 12px; border-radius: var(--radius-sm); cursor: pointer; }
+
+@media (max-width: 780px) {
+  .masthead-nav { justify-content: space-between; }
+  .nav-toggle { display: inline-block; }
+  .nav-links { position: absolute; top: 100%; left: 0; right: 0; background: var(--ink-2); border-bottom: 1px solid var(--line); flex-direction: column; gap: 0; max-height: 0; overflow: hidden; opacity: 0; transition: max-height var(--dur-base) var(--ease-in-out), opacity var(--dur-base) var(--ease-out); }
+  .nav-links.open { max-height: 260px; opacity: 1; }
+  .nav-links a { padding: 14px var(--space-lg); border-bottom: 1px solid var(--line); }
+  .nav-cta { position: static; transform: none; }
+}
+
+/* ============ HERO ============ */
+.hero { padding: var(--space-4xl) 0 var(--space-3xl); text-align: center; }
+.hero-inner { max-width: 760px; margin: 0 auto; }
+.hero .kicker { justify-content: center; }
+.hero-title { font-size: var(--text-display); line-height: 1.06; margin-bottom: var(--space-md); min-width: 0; }
+.hero-sub { color: var(--slate); font-size: 16px; line-height: 1.65; max-width: var(--measure); margin: 0 auto var(--space-lg); }
+.hero-ctas { display: flex; gap: var(--space-sm); justify-content: center; flex-wrap: wrap; margin-bottom: var(--space-2xl); }
+.hero-points { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-lg); }
+.hero-point { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--slate); }
+.hp-icon { color: var(--green-text); font-size: 12px; }
+
+@media (max-width: 640px) {
+  .hero { padding: var(--space-2xl) 0 var(--space-xl); }
+  .hero-points { gap: var(--space-sm) var(--space-md); }
+}
+
+/* ============ SAMPLE DOC (reuses app.html's report-rendering vocabulary) ============ */
+.doc-sample { background: var(--paper); color: var(--ink-text); border-radius: var(--radius-md); box-shadow: 0 20px 50px rgba(0,0,0,0.35); padding: 40px 44px; max-width: 720px; margin: 0 auto; }
+.doc-header { border-bottom: 2px solid var(--ink-text); padding-bottom: 14px; margin-bottom: 18px; }
+.doc-eyebrow { font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--rust); }
+.doc-title { font-family: 'Spectral', Georgia, serif; font-size: 24px; font-weight: 600; margin: 6px 0 4px 0; }
+.doc-title-note { font-family: 'IBM Plex Sans', sans-serif; font-size: 13px; font-weight: 400; color: #6b6448; }
+.doc-meta { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #5c6452; }
+.doc-section { margin-top: 22px; }
+.doc-section h3 { font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--rust); border-bottom: 1px solid var(--paper-line); padding-bottom: 6px; margin-bottom: 12px; }
+.claim { padding: 8px 0 8px 12px; border-left: 2px solid var(--paper-line); margin-bottom: 8px; font-size: 14px; line-height: 1.55; }
+.claim.flagged { border-left: 2px solid var(--rust); }
+.claim.inline { border-left: none; padding: 0; margin-bottom: 6px; }
+.cite-chip { display: inline-block; font-family: 'IBM Plex Mono', monospace; font-size: 10px; background: #e7ded0; color: #5c5340; border-radius: 2px; padding: 1px 5px; margin-left: 6px; }
+.stamp { display: inline-block; font-family: 'IBM Plex Mono', monospace; font-size: 10px; font-weight: 500; letter-spacing: 0.08em; color: var(--rust); border: 1px solid var(--rust); border-radius: 2px; padding: 1px 6px; margin-left: 8px; transform: rotate(-2deg); vertical-align: middle; }
+.risk-card { border: 1px solid var(--paper-line); border-radius: 3px; padding: 10px 12px; margin-bottom: 10px; }
+.risk-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; flex-wrap: wrap; gap: 6px; }
+.risk-type { font-weight: 600; font-size: 13.5px; }
+.status-pill { font-family: 'IBM Plex Mono', monospace; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; padding: 2px 6px; border-radius: 2px; background: #e7ded0; color: #5c5340; }
+.status-investigation { background: #f2e3c4; color: #7a5a15; }
+.timeline-row { display: flex; gap: 12px; margin-bottom: 8px; font-size: 13.5px; }
+.timeline-date { font-family: 'IBM Plex Mono', monospace; color: #7a7256; flex: 0 0 70px; }
+
+@media (max-width: 640px) { .doc-sample { padding: 28px 24px; } }
+
+/* ============ COMPARISON ============ */
+.compare-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-lg); max-width: var(--container); margin: 0 auto; }
+.compare-col { border-radius: var(--radius-md); padding: var(--space-lg); border: 1px solid var(--line); }
+.compare-old { background: var(--ink-2); }
+.compare-new { background: var(--ink-2); border-color: #2d4a2a; }
+.compare-label { font-family: 'IBM Plex Mono', monospace; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; margin-bottom: var(--space-md); }
+.compare-old .compare-label { color: var(--rust); }
+.compare-new .compare-label { color: var(--green-text); }
+.compare-col ul { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-sm); }
+.compare-col li { font-size: 14px; line-height: 1.55; padding-left: 20px; position: relative; color: #d7dae0; }
+.compare-old li::before { content: '×'; position: absolute; left: 0; color: var(--rust); font-weight: 600; }
+.compare-new li::before { content: '✓'; position: absolute; left: 0; color: var(--green-text); font-weight: 600; }
+
+@media (max-width: 720px) { .compare-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* ============ SUBJECT CAROUSEL ============ */
+.subject-carousel { display: flex; gap: var(--space-md); overflow-x: auto; padding: 4px 0 var(--space-sm); scroll-snap-type: x proximity; -webkit-overflow-scrolling: touch; }
+.subject-card { scroll-snap-align: start; flex: 0 0 220px; background: var(--ink-2); border: 1px solid var(--line); border-radius: var(--radius-md); padding: var(--space-lg) var(--space-md); transition: border-color var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out); }
+.subject-card:hover { border-color: var(--ochre); transform: translateY(-2px); }
+.subject-icon { font-size: 26px; margin-bottom: var(--space-sm); }
+.subject-name { font-size: 14.5px; line-height: 1.4; color: #e7e9ec; }
+
+/* ============ FEATURE GRID ============ */
+.feature-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-lg); }
+.feature-card { padding: var(--space-md) 0; border-top: 1px solid var(--line); }
+.feature-icon { font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.1em; color: var(--ochre); margin-bottom: var(--space-sm); }
+.feature-card h3 { font-size: var(--text-h3); margin-bottom: 8px; }
+.feature-card p { color: var(--slate); font-size: 14px; line-height: 1.6; }
+
+@media (max-width: 900px) { .feature-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+@media (max-width: 600px) { .feature-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* ============ HOW IT WORKS ============ */
+.steps-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-xl); counter-reset: step; }
+.step-num { font-family: 'Spectral', Georgia, serif; font-size: 40px; font-weight: 600; color: var(--ochre); line-height: 1; margin-bottom: var(--space-sm); }
+.step h3 { font-size: var(--text-h3); margin-bottom: 8px; }
+.step p { color: var(--slate); font-size: 14px; line-height: 1.6; }
+
+@media (max-width: 780px) { .steps-grid { grid-template-columns: minmax(0, 1fr); gap: var(--space-lg); } }
+
+/* ============ STATS ============ */
+.stats-section { background: var(--ink-2); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-lg); }
+.stat-num { font-family: 'Spectral', Georgia, serif; font-size: 40px; font-weight: 700; color: var(--paper); line-height: 1; margin-bottom: 6px; }
+.stat-label { font-size: 13px; color: var(--slate); line-height: 1.5; }
+
+@media (max-width: 780px) { .stats-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* ============ ACCESS TIERS ============ */
+.tier-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-lg); }
+.tier-card { background: var(--ink-2); border: 1px solid var(--line); border-radius: var(--radius-md); padding: var(--space-lg); display: flex; flex-direction: column; gap: var(--space-sm); }
+.tier-featured { border-color: var(--ochre); }
+.tier-name { font-family: 'Spectral', Georgia, serif; font-size: 20px; font-weight: 600; }
+.tier-key { font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: var(--ochre); }
+.tier-card ul { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; flex: 1; }
+.tier-card li { font-size: 13.5px; color: #d7dae0; padding-left: 18px; position: relative; }
+.tier-card li::before { content: '·'; position: absolute; left: 4px; color: var(--slate-dim); }
+.tier-note { font-size: 12px; color: var(--slate-dim); font-family: 'IBM Plex Mono', monospace; text-transform: uppercase; letter-spacing: 0.04em; }
+.tier-cta { background: var(--ochre); color: #16130d; align-self: flex-start; padding: 8px 16px; font-size: 13px; }
+.tier-cta:hover { background: var(--ochre-dark); transform: translateY(-1px); }
+
+@media (max-width: 900px) { .tier-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* ============ FINAL CTA ============ */
+.final-cta { text-align: center; padding: var(--space-4xl) 0; }
+.final-cta h2 { font-size: var(--text-h2); margin-bottom: var(--space-sm); }
+.final-cta p { color: var(--slate); margin-bottom: var(--space-lg); }
+
+/* ============ FOOTER ============ */
+.footer { border-top: 2px solid var(--ink-text); padding: var(--space-2xl) 0 var(--space-lg); background: var(--ink); }
+.footer-top { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-lg); flex-wrap: wrap; margin-bottom: var(--space-lg); }
+.footer-wordmark { font-family: 'Spectral', Georgia, serif; font-size: 22px; font-weight: 700; }
+.footer-tagline { font-size: 12px; color: var(--slate); margin-top: 4px; }
+.footer-links { display: flex; gap: var(--space-lg); flex-wrap: wrap; }
+.footer-links a { font-family: 'IBM Plex Mono', monospace; font-size: 12px; letter-spacing: 0.05em; text-transform: uppercase; color: var(--slate); text-decoration: none; }
+.footer-links a:hover { color: var(--ochre); }
+.footer-disclaimer { font-size: 12px; color: var(--slate-dim); line-height: 1.6; max-width: 640px; border-top: 1px dashed var(--line); padding-top: var(--space-md); }
+.footer-bottom { margin-top: var(--space-md); font-size: 11px; color: var(--slate-dim); font-family: 'IBM Plex Mono', monospace; }
+</style>
+</head>
+<body>
+
+<div class="bg-photo" aria-hidden="true"></div>
+
+<div class="page">
+
+<header class="masthead">
+  <div class="masthead-top">
+    <a class="wordmark" href="#top">Case File</a>
+    <div class="masthead-tagline">Intelligence Research Workbench</div>
+  </div>
+  <nav class="masthead-nav">
+    <button class="nav-toggle" id="navToggle" type="button" aria-expanded="false" aria-controls="navLinks">Menu</button>
+    <div class="nav-links" id="navLinks">
+      <a href="#built-different">Features</a>
+      <a href="#how-it-works">How it works</a>
+      <a href="#access-tiers">Access</a>
+      <a href="#sample">Sample</a>
+    </div>
+    <a class="nav-cta" href="app.html#new-report">Enter workbench</a>
+  </nav>
+</header>
+
+<section class="hero" id="top">
+  <div class="container hero-inner">
+    <div class="kicker">Evidence-grounded subject reports</div>
+    <h1 class="hero-title">Every claim, traced to a source.</h1>
+    <p class="hero-sub">Manual background checks mean hours of scattered searches, no record of which source backed which fact, and red flags you might miss. Case File retrieves the evidence, drafts the report, and stamps anything it can't confirm — so nothing slips through unverified.</p>
+    <div class="hero-ctas">
+      <a class="btn-primary" href="app.html#new-report">Generate a report</a>
+      <a class="btn-secondary" href="#sample">See a sample case file</a>
+    </div>
+    <div class="hero-points">
+      <div class="hero-point"><span class="hp-icon">&#10003;</span>Citation-verified claims</div>
+      <div class="hero-point"><span class="hp-icon">&#10003;</span>Risk &amp; red-flag review</div>
+      <div class="hero-point"><span class="hp-icon">&#10003;</span>Timeline reconstruction</div>
+      <div class="hero-point"><span class="hp-icon">&#10003;</span>EN / ID evidence sources</div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="sample">
+  <div class="container">
+    <div class="section-head center">
+      <div class="kicker">Sample output</div>
+      <h2>What a case file looks like</h2>
+      <p class="section-desc" style="margin-left:auto;margin-right:auto;">An illustrative example, built on the same template real reports use. No evidence was actually retrieved for this subject — it exists only to show the shape of the output.</p>
+    </div>
+    <div class="doc-sample">
+      <div class="doc-header">
+        <div class="doc-eyebrow">case file · subject report · illustrative example</div>
+        <div class="doc-title">R. Hartono <span class="doc-title-note">(sample subject — not a real report)</span></div>
+        <div class="doc-meta">6 source article(s)  &nbsp;/&nbsp;  1 unverified claim(s)  &nbsp;/&nbsp;  Wikipedia: found</div>
+      </div>
+      <div class="doc-section">
+        <h3>Biography</h3>
+        <div class="claim">Began career as a regional trade ministry advisor before moving into private-sector logistics. <span class="cite-chip">Art. 2</span></div>
+        <div class="claim flagged">Reportedly advised on a provincial infrastructure tender in an unspecified year. <span class="stamp">UNVERIFIED</span></div>
+      </div>
+      <div class="doc-section">
+        <h3>Risk &amp; Red Flag Review</h3>
+        <div class="risk-card">
+          <div class="risk-head"><span class="risk-type">Procurement irregularity allegation</span><span class="status-pill status-investigation">investigation</span></div>
+          <div class="claim inline">Named in a provincial audit inquiry regarding a 2021 contract award. <span class="cite-chip">Art. 5</span></div>
+        </div>
+      </div>
+      <div class="doc-section">
+        <h3>Timeline</h3>
+        <div class="timeline-row"><div class="timeline-date">2019</div><div class="claim inline">Appointed regional advisor. <span class="cite-chip">Art. 1</span></div></div>
+        <div class="timeline-row"><div class="timeline-date">2021</div><div class="claim inline">Named in provincial audit inquiry. <span class="cite-chip">Art. 5</span></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section compare-section">
+  <div class="container">
+    <div class="section-head center">
+      <div class="kicker">The difference</div>
+      <h2>The old way vs. the Case File way</h2>
+    </div>
+    <div class="compare-grid">
+      <div class="compare-col compare-old">
+        <div class="compare-label">The old way</div>
+        <ul>
+          <li>Hours of scattered searches across a dozen open tabs</li>
+          <li>No record of which source backed which fact</li>
+          <li>Red flags easy to miss in a pile of articles</li>
+          <li>English-language sources only — half the picture missed</li>
+        </ul>
+      </div>
+      <div class="compare-col compare-new">
+        <div class="compare-label">The Case File way</div>
+        <ul>
+          <li>Evidence retrieved from a curated article corpus in minutes</li>
+          <li>Every claim carries a citation — or an UNVERIFIED stamp</li>
+          <li>Structured risk &amp; red-flag review with status tracking</li>
+          <li>English + Indonesian Wikipedia cross-reference for background</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section carousel-section">
+  <div class="container">
+    <div class="section-head">
+      <div class="kicker">Built for</div>
+      <h2>Subjects worth a closer look</h2>
+    </div>
+    <div class="subject-carousel">
+      <div class="subject-card"><div class="subject-icon">&#127963;</div><div class="subject-name">Political &amp; public office candidates</div></div>
+      <div class="subject-card"><div class="subject-icon">&#128188;</div><div class="subject-name">Executive &amp; board appointments</div></div>
+      <div class="subject-card"><div class="subject-icon">&#129309;</div><div class="subject-name">Investment counterparties &amp; partners</div></div>
+      <div class="subject-card"><div class="subject-icon">&#128240;</div><div class="subject-name">Media &amp; public commentary figures</div></div>
+      <div class="subject-card"><div class="subject-icon">&#127978;</div><div class="subject-name">NGO &amp; institutional leadership</div></div>
+    </div>
+  </div>
+</section>
+
+<section class="section" id="built-different">
+  <div class="container">
+    <div class="section-head">
+      <div class="kicker">Built different</div>
+      <h2>Every section is grounded in evidence</h2>
+    </div>
+    <div class="feature-grid">
+      <div class="feature-card">
+        <div class="feature-icon">01</div>
+        <h3>Citation-verified claims</h3>
+        <p>Every biography and career-history line is checked against the retrieved evidence. Unmatched claims are stamped UNVERIFIED, not deleted.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">02</div>
+        <h3>Risk &amp; red-flag review</h3>
+        <p>Findings run through a status taxonomy — allegation, investigation, formal charge, conviction, denial, acquittal, no sufficient evidence.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">03</div>
+        <h3>Timeline reconstruction</h3>
+        <p>Dated events pulled from the corpus, laid out chronologically, each one still carrying its source citation.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">04</div>
+        <h3>Sentiment analysis</h3>
+        <p>Positive and negative drivers extracted separately, each one traceable back to the claim behind it.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">05</div>
+        <h3>Wikipedia cross-reference</h3>
+        <p>Background context pulled from English or Indonesian Wikipedia — shown, but kept visually separate from the evidence-grounded analysis.</p>
+      </div>
+      <div class="feature-card">
+        <div class="feature-icon">06</div>
+        <h3>Contradictions &amp; gaps</h3>
+        <p>The report calls out where sources disagree or evidence runs thin, instead of papering over it.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section steps-section" id="how-it-works">
+  <div class="container">
+    <div class="section-head">
+      <div class="kicker">How it works</div>
+      <h2>From corpus to case file in three steps</h2>
+    </div>
+    <div class="steps-grid">
+      <div class="step">
+        <div class="step-num">01</div>
+        <h3>Ingest</h3>
+        <p>Curators pull articles into the corpus from an Indonesian news aggregator. Admin-gated, so the corpus stays clean.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">02</div>
+        <h3>Generate</h3>
+        <p>Enter a subject name. Case File retrieves matching articles and Wikipedia context, then sends the evidence set to the model.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">03</div>
+        <h3>Verify</h3>
+        <p>Every claim is checked against its citation. Anything the system can't confirm is stamped UNVERIFIED and shown anyway — never hidden.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section stats-section">
+  <div class="container">
+    <div class="stats-grid">
+      <div class="stat"><div class="stat-num">8</div><div class="stat-label">articles max per report, hard-capped by the backend</div></div>
+      <div class="stat"><div class="stat-num">50</div><div class="stat-label">articles max per ingest batch</div></div>
+      <div class="stat"><div class="stat-num">2</div><div class="stat-label">languages cross-referenced — English &amp; Indonesian Wikipedia</div></div>
+      <div class="stat"><div class="stat-num">0</div><div class="stat-label">unverified claims hidden — they're stamped, not deleted</div></div>
+    </div>
+  </div>
+</section>
+
+<section class="section access-section" id="access-tiers">
+  <div class="container">
+    <div class="section-head center">
+      <div class="kicker">Access</div>
+      <h2>Three levels, no accounts required</h2>
+    </div>
+    <div class="tier-grid">
+      <div class="tier-card">
+        <div class="tier-name">Reader</div>
+        <div class="tier-key">No key</div>
+        <ul>
+          <li>Read past reports</li>
+          <li>Preview article evidence</li>
+        </ul>
+        <div class="tier-note">Always open</div>
+      </div>
+      <div class="tier-card tier-featured">
+        <div class="tier-name">Analyst</div>
+        <div class="tier-key">Report key</div>
+        <ul>
+          <li>Everything in Reader</li>
+          <li>Generate new case files</li>
+        </ul>
+        <a class="tier-cta" href="app.html#access">Get a report key</a>
+      </div>
+      <div class="tier-card">
+        <div class="tier-name">Curator</div>
+        <div class="tier-key">Admin / ingest key</div>
+        <ul>
+          <li>Everything in Analyst</li>
+          <li>Add new articles to the corpus</li>
+        </ul>
+        <div class="tier-note">Admin only</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section final-cta">
+  <div class="container">
+    <h2>Start your first case file.</h2>
+    <p>Enter a subject name and let the evidence do the talking.</p>
+    <a class="btn-primary btn-large" href="app.html#new-report">Generate a report</a>
+  </div>
+</section>
+
+<footer class="footer">
+  <div class="container">
+    <div class="footer-top">
+      <div class="footer-brand">
+        <div class="footer-wordmark">Case File</div>
+        <div class="footer-tagline">Intelligence research workbench</div>
+      </div>
+      <div class="footer-links">
+        <a href="app.html#new-report">Workbench</a>
+        <a href="app.html">Recent reports</a>
+        <a href="app.html#preview-evidence">Preview evidence</a>
+        <a href="app.html#access">Admin</a>
+      </div>
+    </div>
+    <p class="footer-disclaimer">Case File retrieves evidence and drafts a report; it does not determine guilt or wrongdoing. Claims without a confirmable citation are shown, not hidden. Every report reflects only the article set retrieved at generation time.</p>
+    <div class="footer-bottom">&copy; 2026 Case File. Built by Neulab Inc.</div>
+  </div>
+</footer>
+
+</div>
+
+<script>
+var navToggle = document.getElementById('navToggle');
+var navLinks = document.getElementById('navLinks');
+navToggle.addEventListener('click', function () {
+  var open = navLinks.classList.toggle('open');
+  navToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+});
+navLinks.querySelectorAll('a').forEach(function (a) {
+  a.addEventListener('click', function () {
+    navLinks.classList.remove('open');
+    navToggle.setAttribute('aria-expanded', 'false');
+  });
+});
+</script>
+
+</body>
+</html>

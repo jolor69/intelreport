@@ -1,0 +1,790 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Case File / Intelligence Research Workbench</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Spectral:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #12161c;
+    --ink-2: #1a212a;
+    --ink-3: #232b36;
+    --line: #2c3542;
+    --paper: #f6f1e6;
+    --paper-line: #ded4bc;
+    --ink-text: #24261f;
+    --ochre: #c97a33;
+    --ochre-dark: #a5601f;
+    --rust: #b23a2c;
+    --slate: #8b94a3;
+    --slate-dim: #5c6472;
+    --green: #2d5a27;
+    --green-text: #7bc47f;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--ink); color: #e7e9ec; font-family: 'IBM Plex Sans', system-ui, sans-serif; }
+
+  /* topbar */
+  .topbar { display: flex; align-items: baseline; justify-content: space-between; padding: 20px 28px; border-bottom: 1px solid var(--line); }
+  .topbar h1 { font-family: 'Spectral', Georgia, serif; font-weight: 600; font-size: 22px; letter-spacing: 0.02em; margin: 0; }
+  .topbar .subtitle { color: var(--slate); font-size: 13px; margin-top: 4px; }
+  .topbar button { background: none; border: 1px solid var(--line); color: var(--slate); font-size: 12px; padding: 6px 12px; border-radius: 3px; cursor: pointer; font-family: 'IBM Plex Mono', monospace; }
+  .topbar button:hover { border-color: var(--ochre); color: var(--ochre); }
+
+  /* admin settings panel - slides down from topbar, admin-only */
+  #adminPanel { display: none; padding: 16px 28px; background: var(--ink-2); border-bottom: 1px solid var(--line); gap: 12px; flex-wrap: wrap; align-items: flex-end; }
+  #adminPanel.open { display: flex; }
+  #adminPanel label { display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--slate); flex: 1 1 220px; }
+  #adminPanel .scope-note { font-size: 11px; color: var(--slate-dim); margin-top: 2px; }
+
+  /* layout */
+  .layout { display: flex; align-items: flex-start; min-height: calc(100vh - 74px); }
+  .sidebar { width: 360px; flex: 0 0 360px; border-right: 1px solid var(--line); padding: 20px; display: flex; flex-direction: column; gap: 18px; }
+  .reader { flex: 1 1 auto; padding: 32px; min-height: calc(100vh - 74px); }
+
+  /* panels */
+  .panel { background: var(--ink-2); border: 1px solid var(--line); border-radius: 4px; padding: 14px 16px; }
+  .panel h2 { font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--slate); margin: 0 0 6px 0; }
+  .panel .panel-desc { font-size: 11px; color: var(--slate-dim); margin-bottom: 12px; line-height: 1.5; }
+  .panel label { display: block; font-size: 12px; color: var(--slate); margin-bottom: 4px; margin-top: 10px; }
+  .panel label:first-of-type { margin-top: 0; }
+
+  /* access panel - report key - prominent green accent */
+  .panel.access-panel { border-color: #2d4a2a; }
+  .panel.access-panel h2 { color: var(--green-text); }
+  .access-status { display: flex; align-items: center; gap: 8px; font-size: 12px; margin-bottom: 10px; }
+  .access-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--slate-dim); flex-shrink: 0; }
+  .access-dot.active { background: var(--green-text); }
+  .access-label { color: var(--slate); }
+  .access-label.active { color: var(--green-text); }
+
+  /* scope badges on left panels */
+  .scope-row { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+  .scope-item { display: flex; align-items: flex-start; gap: 8px; font-size: 11px; color: var(--slate-dim); }
+  .scope-icon { flex-shrink: 0; margin-top: 1px; }
+  .scope-icon.open { color: var(--green-text); }
+  .scope-icon.locked { color: var(--ochre); }
+
+  input, textarea {
+    width: 100%; background: var(--ink); border: 1px solid var(--line); color: #e7e9ec;
+    border-radius: 3px; padding: 8px 10px; font-family: 'IBM Plex Sans', sans-serif; font-size: 13px;
+  }
+  textarea { resize: vertical; min-height: 56px; }
+  input:focus, textarea:focus { outline: none; border-color: var(--ochre); }
+  .hint { font-size: 11px; color: var(--slate-dim); margin-top: 4px; }
+
+  button.primary { width: 100%; margin-top: 14px; background: var(--ochre); color: #16130d; border: none; font-weight: 600; padding: 10px 12px; border-radius: 3px; cursor: pointer; font-size: 13px; }
+  button.primary:hover { background: var(--ochre-dark); }
+  button.primary:disabled { background: var(--slate-dim); cursor: default; }
+  button.secondary { width: 100%; margin-top: 10px; background: none; border: 1px solid var(--line); color: var(--slate); padding: 8px 12px; border-radius: 3px; cursor: pointer; font-size: 12px; font-family: 'IBM Plex Mono', monospace; }
+  button.secondary:hover { border-color: var(--ochre); color: var(--ochre); }
+  button.save-btn { width: auto; margin-top: 0; background: none; border: 1px solid var(--line); color: var(--slate); padding: 6px 14px; border-radius: 3px; cursor: pointer; font-size: 12px; font-family: 'IBM Plex Mono', monospace; align-self: flex-end; }
+  button.save-btn:hover { border-color: var(--ochre); color: var(--ochre); }
+
+  details summary { cursor: pointer; font-size: 12px; color: var(--slate); font-family: 'IBM Plex Mono', monospace; letter-spacing: 0.08em; text-transform: uppercase; list-style: none; display: flex; align-items: center; gap: 6px; }
+  details summary::-webkit-details-marker { display: none; }
+  details summary::before { content: '+'; font-size: 14px; color: var(--slate-dim); }
+  details[open] summary::before { content: '-'; color: var(--ochre); }
+  details[open] summary { color: var(--ochre); margin-bottom: 10px; }
+
+  /* recent reports */
+  #recentList { display: flex; flex-direction: column; gap: 6px; }
+  .recent-item { text-align: left; background: var(--ink-3); border: 1px solid var(--line); border-radius: 3px; padding: 8px 10px; cursor: pointer; color: #e7e9ec; font-size: 12px; }
+  .recent-item:hover { border-color: var(--ochre); }
+  .recent-item .rmeta { display: flex; justify-content: space-between; color: var(--slate-dim); font-family: 'IBM Plex Mono', monospace; font-size: 10px; margin-top: 4px; }
+  .badge { display: inline-block; font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.06em; text-transform: uppercase; padding: 2px 6px; border-radius: 2px; }
+  .badge-completed { background: #223324; color: #7bc47f; }
+  .badge-failed { background: #3a2222; color: #e08787; }
+  .badge-insufficient { background: #332c1a; color: #d6b46a; }
+
+  .preview-list { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+  .preview-item { font-size: 12px; border-bottom: 1px dashed var(--line); padding-bottom: 6px; }
+  .preview-item .pmeta { color: var(--slate-dim); font-size: 10px; font-family: 'IBM Plex Mono', monospace; }
+  .error-banner { background: #3a2222; border: 1px solid var(--rust); color: #f2cfc9; padding: 10px 12px; border-radius: 3px; font-size: 12px; margin-top: 10px; }
+
+  /* reader */
+  .empty-state { color: var(--slate); font-family: 'IBM Plex Mono', monospace; font-size: 13px; padding: 60px 0; text-align: center; border: 1px dashed var(--line); border-radius: 4px; }
+  .doc { background: var(--paper); color: var(--ink-text); border-radius: 2px; box-shadow: 0 20px 50px rgba(0,0,0,0.35); padding: 44px 52px; max-width: 780px; margin: 0 auto; }
+  .doc-header { border-bottom: 2px solid var(--ink-text); padding-bottom: 14px; margin-bottom: 18px; }
+  .doc-eyebrow { font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--rust); }
+  .doc-title { font-family: 'Spectral', Georgia, serif; font-size: 28px; font-weight: 600; margin: 6px 0 4px 0; }
+  .doc-meta { font-family: 'IBM Plex Mono', monospace; font-size: 11px; color: #5c6452; }
+
+  /* share row */
+  .share-row { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 24px; }
+  .share-btn { font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.05em; text-transform: uppercase; background: #eee8d5; border: 1px solid #c8bfa0; color: #4a4530; padding: 6px 12px; border-radius: 3px; cursor: pointer; }
+  .share-btn:hover { border-color: var(--rust); color: var(--rust); }
+  .share-btn.copied { border-color: #4f7a4a; color: #4f7a4a; }
+
+  /* doc sections */
+  .doc-section { margin-top: 26px; }
+  .doc-section h3 { font-family: 'IBM Plex Mono', monospace; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--rust); border-bottom: 1px solid var(--paper-line); padding-bottom: 6px; margin-bottom: 12px; }
+  .doc-section p { line-height: 1.6; font-size: 14.5px; margin: 0 0 10px 0; }
+  .claim { padding: 8px 0 8px 12px; border-left: 2px solid var(--paper-line); margin-bottom: 8px; font-size: 14px; line-height: 1.55; }
+  .claim.flagged { border-left: 2px solid var(--rust); }
+  .cite-chip { display: inline-block; font-family: 'IBM Plex Mono', monospace; font-size: 10px; background: #e7ded0; color: #5c5340; border-radius: 2px; padding: 1px 5px; margin-left: 6px; }
+  .stamp { display: inline-block; font-family: 'IBM Plex Mono', monospace; font-size: 10px; font-weight: 500; letter-spacing: 0.08em; color: var(--rust); border: 1px solid var(--rust); border-radius: 2px; padding: 1px 6px; margin-left: 8px; transform: rotate(-2deg); vertical-align: middle; }
+  .risk-card { border: 1px solid var(--paper-line); border-radius: 3px; padding: 10px 12px; margin-bottom: 10px; }
+  .risk-card .risk-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .risk-type { font-weight: 600; font-size: 13.5px; }
+  .status-pill { font-family: 'IBM Plex Mono', monospace; font-size: 10px; text-transform: uppercase; letter-spacing: 0.06em; padding: 2px 6px; border-radius: 2px; background: #e7ded0; color: #5c5340; }
+  .status-confirmed_conviction, .status-formal_charge { background: #f0d3ce; color: #8a2f22; }
+  .status-investigation, .status-allegation { background: #f2e3c4; color: #7a5a15; }
+  .status-denial, .status-acquittal { background: #d8e6d4; color: #2f5b28; }
+  .status-no_sufficient_evidence { background: #e2e2e2; color: #555; }
+  .timeline-row { display: flex; gap: 12px; margin-bottom: 8px; font-size: 13.5px; }
+  .timeline-date { font-family: 'IBM Plex Mono', monospace; color: #7a7256; flex: 0 0 100px; }
+  .wiki-box { background: #eee8d5; border: 1px solid #c8bfa0; border-left: 3px solid #8a7a55; border-radius: 3px; padding: 12px 14px; margin-bottom: 10px; }
+  .wiki-label { font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; color: #8a7a55; margin-bottom: 6px; }
+  .wiki-source { font-family: 'IBM Plex Mono', monospace; font-size: 10px; color: #7a7256; margin-top: 8px; }
+  .wiki-source a { color: #5c6472; }
+  .wiki-text { font-size: 13.5px; line-height: 1.6; color: #3a3620; }
+  .wiki-overview { background: #f0ead8; border: 1px dashed #c8bfa0; border-radius: 3px; padding: 10px 14px; font-size: 13.5px; line-height: 1.6; color: #3a3620; margin-bottom: 8px; }
+  .disclaimer { margin-top: 30px; padding-top: 14px; border-top: 1px dashed var(--paper-line); font-size: 11px; color: #7a7256; line-height: 1.5; }
+  .loading { font-family: 'IBM Plex Mono', monospace; color: var(--slate); text-align: center; padding: 60px 0; }
+
+  @media (max-width: 860px) {
+    .layout { flex-direction: column; }
+    .sidebar { width: 100%; flex: none; border-right: none; border-bottom: 1px solid var(--line); }
+    .doc { padding: 26px; }
+  }
+
+  @media print {
+    body, .layout, .reader { background: white !important; }
+    .topbar, #adminPanel, .sidebar, .share-row { display: none !important; }
+    .doc { box-shadow: none; max-width: 100%; padding: 0; margin: 0; }
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div>
+    <h1><a href="index.html" style="color: inherit; text-decoration: none;">Case File</a></h1>
+    <div class="subtitle">Intelligence research workbench - evidence-grounded subject reports</div>
+  </div>
+  <button id="adminToggle" type="button">Admin settings</button>
+</div>
+
+<!-- Admin-only sliding panel: Ingest Key only. API base is hardcoded. -->
+<div id="adminPanel">
+  <label>
+    Ingest Key
+    <input id="ingestKeyInput" type="password" placeholder="Required to add new articles to the corpus">
+    <span class="scope-note">Controls: Ingest new articles panel only</span>
+  </label>
+  <button class="save-btn" id="saveAdmin" type="button">Save</button>
+</div>
+
+<div class="layout">
+  <div class="sidebar">
+
+    <!-- ACCESS PANEL: Report Key - prominent, user-facing -->
+    <div class="panel access-panel" id="access">
+      <h2>Report Access</h2>
+      <p class="panel-desc">Enter your report key to generate new intelligence reports. Reading past reports and previewing evidence requires no key.</p>
+      <div class="access-status" id="accessStatus">
+        <div class="access-dot" id="accessDot"></div>
+        <div class="access-label" id="accessLabel">No report key set - generate is locked</div>
+      </div>
+      <div class="scope-row">
+        <div class="scope-item"><span class="scope-icon open">&#10003;</span><span>Read past reports - always available</span></div>
+        <div class="scope-item"><span class="scope-icon open">&#10003;</span><span>Preview article evidence - always available</span></div>
+        <div class="scope-item"><span class="scope-icon locked" id="generateScopeIcon">&#9679;</span><span id="generateScopeText">Generate new reports - requires report key</span></div>
+      </div>
+      <input id="reportKeyInput" type="password" placeholder="Enter report key">
+      <button id="saveReportKey" class="primary" type="button" style="margin-top:10px;">Save report key</button>
+    </div>
+
+    <!-- NEW REPORT -->
+    <div class="panel" id="new-report">
+      <h2>New Report</h2>
+      <label for="subjectName">Subject name</label>
+      <input id="subjectName" type="text" placeholder="e.g. Prabowo Subianto">
+      <label for="reportQuery">Analysis request (optional)</label>
+      <textarea id="reportQuery" placeholder="Generate a profile and risk report"></textarea>
+      <label for="maxArticles">Max articles (hard-capped at 8 by the backend)</label>
+      <input id="maxArticles" type="number" min="1" max="8" value="8">
+      <button id="generateBtn" class="primary" type="button">Generate report</button>
+      <div id="generateError"></div>
+    </div>
+
+    <!-- PREVIEW EVIDENCE -->
+    <div class="panel" id="preview-evidence">
+      <h2>Preview evidence</h2>
+      <div class="panel-desc">Check what the corpus has before spending a report key on it.</div>
+      <button id="previewBtn" class="secondary" type="button">Preview articles for subject</button>
+      <div id="previewList" class="preview-list"></div>
+    </div>
+
+    <!-- INGEST - admin only, collapsed by default -->
+    <div class="panel">
+      <details id="ingestDetails">
+        <summary>Ingest new articles</summary>
+        <div class="panel-desc" style="margin-bottom:10px;">Adds new articles to the corpus from the Indonesian news aggregator. Requires the ingest key.</div>
+        <label for="ingestQ">Query</label>
+        <input id="ingestQ" type="text" placeholder="e.g. Prabowo Subianto">
+        <label for="ingestPageSize">Articles to fetch (max 50)</label>
+        <input id="ingestPageSize" type="number" min="1" max="50" value="20">
+        <button id="ingestBtn" class="primary" type="button">Run ingest</button>
+        <div id="ingestResult" class="hint"></div>
+      </details>
+    </div>
+
+    <!-- RECENT REPORTS -->
+    <div class="panel">
+      <h2>Recent Reports</h2>
+      <div class="panel-desc">Past reports are always readable - no key required.</div>
+      <button id="refreshRecent" class="secondary" type="button" style="margin-top:0;">Refresh</button>
+      <div id="recentList" style="margin-top:10px;"></div>
+    </div>
+
+  </div>
+
+  <div class="reader" id="reader">
+    <div class="empty-state">No report selected. Generate one or pick from Recent Reports.</div>
+  </div>
+</div>
+
+<script>
+// API base URL is hardcoded - not exposed to users.
+// Worker URL is already public (it is in the Pages JS), hiding it from the
+// UI just removes confusion for non-technical users without any security benefit.
+var API_BASE = 'https://intel-report-app.ai-neulab-inc.workers.dev';
+
+var state = {
+  reportKey: localStorage.getItem('intel_report_key') || '',
+  ingestKey: localStorage.getItem('intel_ingest_key') || ''
+};
+
+function el(tag, attrs, children) {
+  var node = document.createElement(tag);
+  if (attrs) {
+    for (var key in attrs) {
+      if (key === 'class') { node.className = attrs[key]; }
+      else if (key === 'text') { node.textContent = attrs[key]; }
+      else { node.setAttribute(key, attrs[key]); }
+    }
+  }
+  if (children) {
+    for (var i = 0; i < children.length; i++) {
+      if (children[i]) node.appendChild(children[i]);
+    }
+  }
+  return node;
+}
+
+function apiFetch(path, options) {
+  options = options || {};
+  var headers = options.headers || {};
+  headers['content-type'] = 'application/json';
+  options.headers = headers;
+  return fetch(API_BASE + path, options).then(function (res) {
+    return res.json().then(function (data) {
+      if (!res.ok) {
+        var msg = (data && (data.message || data.error)) || ('HTTP ' + res.status);
+        throw new Error(msg);
+      }
+      return data;
+    });
+  });
+}
+
+// ---- URL routing ----
+function getReportIdFromUrl() {
+  return new URLSearchParams(window.location.search).get('report');
+}
+
+function setReportIdInUrl(reportId) {
+  var url = new URL(window.location.href);
+  url.searchParams.set('report', reportId);
+  window.history.replaceState(null, '', url.toString());
+}
+
+function buildShareableUrl(reportId) {
+  var url = new URL(window.location.href);
+  url.search = '';
+  url.searchParams.set('report', reportId);
+  return url.toString();
+}
+
+// ---- access status indicator ----
+function updateAccessStatus() {
+  var dot = document.getElementById('accessDot');
+  var label = document.getElementById('accessLabel');
+  var icon = document.getElementById('generateScopeIcon');
+  var text = document.getElementById('generateScopeText');
+  if (state.reportKey) {
+    dot.className = 'access-dot active';
+    label.className = 'access-label active';
+    label.textContent = 'Report key set - generate is unlocked';
+    icon.className = 'scope-icon open';
+    icon.innerHTML = '&#10003;';
+    text.textContent = 'Generate new reports - unlocked';
+  } else {
+    dot.className = 'access-dot';
+    label.className = 'access-label';
+    label.textContent = 'No report key set - generate is locked';
+    icon.className = 'scope-icon locked';
+    icon.innerHTML = '&#9679;';
+    text.textContent = 'Generate new reports - requires report key';
+  }
+}
+
+// ---- Report Key panel ----
+document.getElementById('reportKeyInput').value = state.reportKey;
+document.getElementById('saveReportKey').addEventListener('click', function () {
+  var val = document.getElementById('reportKeyInput').value.trim();
+  state.reportKey = val;
+  localStorage.setItem('intel_report_key', val);
+  updateAccessStatus();
+  document.getElementById('reportKeyInput').value = '';
+  document.getElementById('reportKeyInput').placeholder = val ? 'Key saved' : 'Enter report key';
+});
+
+// ---- Admin settings panel (ingest key only) ----
+document.getElementById('ingestKeyInput').value = state.ingestKey;
+document.getElementById('adminToggle').addEventListener('click', function () {
+  document.getElementById('adminPanel').classList.toggle('open');
+});
+document.getElementById('saveAdmin').addEventListener('click', function () {
+  state.ingestKey = document.getElementById('ingestKeyInput').value.trim();
+  localStorage.setItem('intel_ingest_key', state.ingestKey);
+  document.getElementById('adminPanel').classList.remove('open');
+});
+
+// ---- loading animation ----
+var activeLoadingTimers = null;
+
+function stopLoadingAnimation() {
+  if (activeLoadingTimers) {
+    clearInterval(activeLoadingTimers.dotTimer);
+    clearInterval(activeLoadingTimers.stageTimer);
+    activeLoadingTimers = null;
+  }
+}
+
+function startLoadingAnimation(targetEl, stages) {
+  stopLoadingAnimation();
+  var stageIndex = 0;
+  var dotCount = 0;
+  function tick() {
+    var dots = '';
+    for (var i = 0; i < dotCount; i++) { dots += '.'; }
+    targetEl.textContent = stages[stageIndex] + dots;
+    dotCount = (dotCount + 1) % 4;
+  }
+  tick();
+  var dotTimer = setInterval(tick, 400);
+  var stageTimer = setInterval(function () {
+    stageIndex = (stageIndex + 1) % stages.length;
+  }, 2500);
+  activeLoadingTimers = { dotTimer: dotTimer, stageTimer: stageTimer };
+}
+
+// ---- recent reports ----
+function badgeClass(status) {
+  if (status === 'completed') return 'badge badge-completed';
+  if (status === 'failed') return 'badge badge-failed';
+  return 'badge badge-insufficient';
+}
+
+function loadRecent() {
+  var list = document.getElementById('recentList');
+  list.textContent = '';
+  apiFetch('/api/reports?limit=15').then(function (data) {
+    if (!data.results || data.results.length === 0) {
+      list.appendChild(el('div', { class: 'hint', text: 'No reports yet.' }));
+      return;
+    }
+    for (var i = 0; i < data.results.length; i++) {
+      (function (r) {
+        var meta = el('div', { class: 'rmeta' }, [
+          el('span', { text: r.flagged_claim_count + ' flagged' }),
+          el('span', { text: new Date(r.created_at).toLocaleString() })
+        ]);
+        var top = el('div', {}, [
+          el('span', { text: r.subject_name + '  ' }),
+          el('span', { class: badgeClass(r.status), text: r.status })
+        ]);
+        var item = el('div', { class: 'recent-item' }, [top, meta]);
+        item.addEventListener('click', function () { loadReportById(r.id); });
+        list.appendChild(item);
+      })(data.results[i]);
+    }
+  }).catch(function (err) {
+    list.appendChild(el('div', { class: 'error-banner', text: err.message }));
+  });
+}
+
+document.getElementById('refreshRecent').addEventListener('click', loadRecent);
+
+// ---- preview evidence ----
+document.getElementById('previewBtn').addEventListener('click', function () {
+  var subject = document.getElementById('subjectName').value.trim();
+  var list = document.getElementById('previewList');
+  list.textContent = '';
+  if (!subject) {
+    list.appendChild(el('div', { class: 'hint', text: 'Enter a subject name first.' }));
+    return;
+  }
+  apiFetch('/api/articles/search?q=' + encodeURIComponent(subject) + '&limit=12').then(function (data) {
+    if (data.count === 0) {
+      list.appendChild(el('div', { class: 'hint', text: 'No articles found for this subject. Run ingest first.' }));
+      return;
+    }
+    list.appendChild(el('div', { class: 'hint', text: data.count + ' article(s) found' }));
+    for (var i = 0; i < data.results.length; i++) {
+      var a = data.results[i];
+      var meta = el('div', { class: 'pmeta', text: (a.source_name || 'unknown source') + '  ' + (a.published_at || 'undated') });
+      list.appendChild(el('div', { class: 'preview-item' }, [el('div', { text: a.title }), meta]));
+    }
+  }).catch(function (err) {
+    list.appendChild(el('div', { class: 'error-banner', text: err.message }));
+  });
+});
+
+// ---- ingest ----
+document.getElementById('ingestBtn').addEventListener('click', function () {
+  var q = document.getElementById('ingestQ').value.trim();
+  var pageSize = parseInt(document.getElementById('ingestPageSize').value, 10) || 20;
+  var resultEl = document.getElementById('ingestResult');
+  resultEl.className = 'hint';
+  resultEl.style.color = '';
+  if (!q) {
+    resultEl.className = 'error-banner';
+    resultEl.textContent = 'Query is required.';
+    return;
+  }
+  if (!state.ingestKey) {
+    resultEl.className = 'error-banner';
+    resultEl.textContent = 'No ingest key set. Open Admin settings (top right) and enter it first.';
+    return;
+  }
+  startLoadingAnimation(resultEl, ['Contacting news source', 'Fetching articles', 'Checking for duplicates', 'Saving results']);
+  apiFetch('/api/admin/ingest/run', {
+    method: 'POST',
+    headers: { 'x-admin-key': state.ingestKey },
+    body: JSON.stringify({ q: q, pageSize: pageSize })
+  }).then(function (data) {
+    stopLoadingAnimation();
+    resultEl.className = 'hint';
+    resultEl.style.color = '#7bc47f';
+    resultEl.textContent = 'Fetched ' + data.fetched + ', inserted ' + data.inserted + ', updated ' + data.updated + ', duplicates skipped ' + data.duplicatesSkipped + ', errors ' + data.errors.length + '.';
+  }).catch(function (err) {
+    stopLoadingAnimation();
+    resultEl.className = 'error-banner';
+    resultEl.textContent = 'Failed: ' + err.message;
+  });
+});
+
+// ---- report generation ----
+document.getElementById('generateBtn').addEventListener('click', function () {
+  var subject = document.getElementById('subjectName').value.trim();
+  var query = document.getElementById('reportQuery').value.trim();
+  var maxArticles = parseInt(document.getElementById('maxArticles').value, 10) || 8;
+  var errEl = document.getElementById('generateError');
+  var btn = document.getElementById('generateBtn');
+  errEl.textContent = '';
+
+  if (!subject) {
+    errEl.appendChild(el('div', { class: 'error-banner', text: 'Subject name is required.' }));
+    return;
+  }
+  if (!state.reportKey) {
+    errEl.appendChild(el('div', { class: 'error-banner', text: 'No report key set. Enter your report key in the Report Access panel above to generate reports.' }));
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = 'Generating...';
+  renderLoading(subject);
+
+  var body = { subject_name: subject, max_articles: maxArticles };
+  if (query) body.query = query;
+
+  apiFetch('/api/reports', {
+    method: 'POST',
+    headers: { 'x-report-key': state.reportKey },
+    body: JSON.stringify(body)
+  }).then(function (data) {
+    stopLoadingAnimation();
+    btn.disabled = false;
+    btn.textContent = 'Generate report';
+    renderResult(data, subject);
+    if (data.reportId) setReportIdInUrl(data.reportId);
+    loadRecent();
+  }).catch(function (err) {
+    stopLoadingAnimation();
+    btn.disabled = false;
+    btn.textContent = 'Generate report';
+    errEl.appendChild(el('div', { class: 'error-banner', text: err.message }));
+    document.getElementById('reader').textContent = '';
+    document.getElementById('reader').appendChild(el('div', { class: 'empty-state', text: 'Generation failed. See error above.' }));
+  });
+});
+
+function renderLoading(subject) {
+  var reader = document.getElementById('reader');
+  reader.textContent = '';
+  var loadingEl = el('div', { class: 'loading' });
+  reader.appendChild(loadingEl);
+  var prefix = subject ? ' for ' + subject : '';
+  var stages = [
+    'Searching the article corpus' + prefix,
+    'Checking Wikipedia for background context',
+    'Sending evidence to the model',
+    'Waiting on model response',
+    'Verifying citations against sources'
+  ];
+  startLoadingAnimation(loadingEl, stages);
+}
+
+function loadReportById(id) {
+  var reader = document.getElementById('reader');
+  reader.textContent = '';
+  var loadingEl = el('div', { class: 'loading' });
+  reader.appendChild(loadingEl);
+  startLoadingAnimation(loadingEl, ['Loading report']);
+  apiFetch('/api/reports/' + id).then(function (data) {
+    stopLoadingAnimation();
+    renderResult(data, data.subject_name);
+    setReportIdInUrl(id);
+  }).catch(function (err) {
+    stopLoadingAnimation();
+    reader.textContent = '';
+    reader.appendChild(el('div', { class: 'error-banner', text: err.message }));
+  });
+}
+
+// ---- share buttons ----
+function buildShareRow(reportId, subjectName, markdownText) {
+  var row = el('div', { class: 'share-row' });
+  var shareUrl = buildShareableUrl(reportId);
+  var shareBlurb = 'Case File report: ' + subjectName + ' - ' + shareUrl;
+
+  var pdfBtn = el('button', { class: 'share-btn', type: 'button', text: 'PDF' });
+  pdfBtn.addEventListener('click', function () { window.print(); });
+
+  var waBtn = el('button', { class: 'share-btn', type: 'button', text: 'WhatsApp' });
+  waBtn.addEventListener('click', function () {
+    window.open('https://wa.me/?text=' + encodeURIComponent(shareBlurb), '_blank');
+  });
+
+  var copyBtn = el('button', { class: 'share-btn', type: 'button', text: 'Copy link' });
+  copyBtn.addEventListener('click', function () {
+    if (!navigator.clipboard) { copyBtn.textContent = 'Unavailable'; return; }
+    navigator.clipboard.writeText(shareUrl).then(function () {
+      copyBtn.textContent = 'Copied';
+      copyBtn.classList.add('copied');
+      setTimeout(function () { copyBtn.textContent = 'Copy link'; copyBtn.classList.remove('copied'); }, 2000);
+    }).catch(function () { copyBtn.textContent = 'Failed'; });
+  });
+
+  var copyTextBtn = el('button', { class: 'share-btn', type: 'button', text: 'Copy text' });
+  copyTextBtn.addEventListener('click', function () {
+    if (!navigator.clipboard) { copyTextBtn.textContent = 'Unavailable'; return; }
+    navigator.clipboard.writeText(markdownText).then(function () {
+      copyTextBtn.textContent = 'Copied';
+      copyTextBtn.classList.add('copied');
+      setTimeout(function () { copyTextBtn.textContent = 'Copy text'; copyTextBtn.classList.remove('copied'); }, 2000);
+    }).catch(function () { copyTextBtn.textContent = 'Failed'; });
+  });
+
+  var emailBtn = el('button', { class: 'share-btn', type: 'button', text: 'Email' });
+  emailBtn.addEventListener('click', function () {
+    var subj = encodeURIComponent('Case File report: ' + subjectName);
+    var body = encodeURIComponent(shareBlurb);
+    window.location.href = 'mailto:?subject=' + subj + '&body=' + body;
+  });
+
+  row.appendChild(pdfBtn);
+  row.appendChild(waBtn);
+  row.appendChild(copyBtn);
+  row.appendChild(copyTextBtn);
+  row.appendChild(emailBtn);
+  return row;
+}
+
+// ---- report rendering ----
+function claimNode(claim) {
+  var flagged = !!claim.flagged;
+  var node = el('div', { class: flagged ? 'claim flagged' : 'claim' });
+  node.appendChild(document.createTextNode(claim.text + ' '));
+  if (claim.citations && claim.citations.length > 0) {
+    for (var i = 0; i < claim.citations.length; i++) {
+      node.appendChild(el('span', { class: 'cite-chip', text: claim.citations[i] }));
+    }
+  }
+  if (flagged) { node.appendChild(el('span', { class: 'stamp', text: 'UNVERIFIED' })); }
+  return node;
+}
+
+function claimListNode(claims) {
+  var wrap = el('div', {});
+  if (!claims || claims.length === 0) {
+    wrap.appendChild(el('p', { text: 'None found in evidence.' }));
+    return wrap;
+  }
+  for (var i = 0; i < claims.length; i++) { wrap.appendChild(claimNode(claims[i])); }
+  return wrap;
+}
+
+function riskCardNode(risk) {
+  var head = el('div', { class: 'risk-head' }, [
+    el('span', { class: 'risk-type', text: risk.risk_type }),
+    el('span', { class: 'status-pill status-' + risk.status, text: risk.status.replace(/_/g, ' ') })
+  ]);
+  var card = el('div', { class: 'risk-card' }, [head]);
+  var summary = claimNode({ text: risk.summary, citations: risk.citations, flagged: risk.flagged });
+  summary.style.borderLeft = 'none';
+  summary.style.padding = '0';
+  card.appendChild(summary);
+  return card;
+}
+
+function timelineRowNode(entry) {
+  var row = el('div', { class: 'timeline-row' });
+  row.appendChild(el('div', { class: 'timeline-date', text: entry.date }));
+  var body = claimNode({ text: entry.event, citations: entry.citations, flagged: entry.flagged });
+  body.style.borderLeft = 'none';
+  body.style.padding = '0';
+  row.appendChild(body);
+  return row;
+}
+
+function sectionNode(title, contentNode) {
+  var section = el('div', { class: 'doc-section' });
+  section.appendChild(el('h3', { text: title }));
+  section.appendChild(contentNode);
+  return section;
+}
+
+function renderResult(data, subject) {
+  var reader = document.getElementById('reader');
+  reader.textContent = '';
+
+  if (data.status === 'insufficient_evidence') {
+    var doc1 = el('div', { class: 'doc' });
+    doc1.appendChild(el('div', { class: 'doc-eyebrow', text: 'insufficient evidence' }));
+    doc1.appendChild(el('div', { class: 'doc-title', text: subject }));
+    doc1.appendChild(el('p', { text: 'No articles matched this subject. Ingest more sources then generate again.' }));
+    reader.appendChild(doc1);
+    return;
+  }
+  if (data.status === 'failed') {
+    var doc2 = el('div', { class: 'doc' });
+    doc2.appendChild(el('div', { class: 'doc-eyebrow', text: 'generation failed' }));
+    doc2.appendChild(el('div', { class: 'doc-title', text: subject }));
+    doc2.appendChild(el('p', { text: data.errorMessage || data.error_message || 'Unknown error.' }));
+    reader.appendChild(doc2);
+    return;
+  }
+
+  var report = data.report || data.report_json;
+  if (!report) {
+    reader.appendChild(el('div', { class: 'empty-state', text: 'Report has no content to display.' }));
+    return;
+  }
+
+  var doc = el('div', { class: 'doc' });
+  var flaggedCount = data.flaggedClaimCount != null ? data.flaggedClaimCount : data.flagged_claim_count;
+  var articleCount = data.articleCount != null ? data.articleCount : (data.article_ids ? data.article_ids.length : null);
+  var metaBits = [];
+  if (articleCount != null) metaBits.push(articleCount + ' source article(s)');
+  if (flaggedCount != null) metaBits.push(flaggedCount + ' unverified claim(s)');
+  var wikiFound = data.wikipediaFound != null ? data.wikipediaFound : (data.wikipedia && data.wikipedia.found);
+  metaBits.push(wikiFound ? 'Wikipedia: found' : 'Wikipedia: not found');
+
+  var header = el('div', { class: 'doc-header' }, [
+    el('div', { class: 'doc-eyebrow', text: 'case file - subject report' }),
+    el('div', { class: 'doc-title', text: subject }),
+    el('div', { class: 'doc-meta', text: metaBits.join('   /   ') })
+  ]);
+  doc.appendChild(header);
+
+  if (data.reportId || data.id) {
+    doc.appendChild(buildShareRow(data.reportId || data.id, subject, data.markdown || data.report_markdown || ''));
+  }
+
+  doc.appendChild(sectionNode('Executive Summary', el('p', { text: report.executive_summary || '' })));
+
+  var wiki = data.wikipedia || null;
+  if (wiki && wiki.found && wiki.extract) {
+    var wikiWrap = el('div', {});
+    var wikiBox = el('div', { class: 'wiki-box' });
+    wikiBox.appendChild(el('div', { class: 'wiki-label', text: 'Background - Wikipedia' }));
+    wikiBox.appendChild(el('div', { class: 'wiki-text', text: wiki.extract }));
+    var wikiSrc = el('div', { class: 'wiki-source' });
+    var wikiLink = el('a', { href: wiki.url, target: '_blank', text: wiki.title + ' - ' + (wiki.language === 'en' ? 'English Wikipedia' : 'Wikipedia Bahasa Indonesia') });
+    wikiSrc.appendChild(document.createTextNode('Source: '));
+    wikiSrc.appendChild(wikiLink);
+    if (wiki.lastModified) { wikiSrc.appendChild(document.createTextNode('  /  last modified ' + wiki.lastModified.slice(0, 10))); }
+    wikiBox.appendChild(wikiSrc);
+    wikiWrap.appendChild(wikiBox);
+    wikiWrap.appendChild(el('p', { class: 'hint', text: 'Wikipedia is a community-edited secondary source. Background context only - not part of the evidence-grounded analysis below.' }));
+    doc.appendChild(sectionNode('Background Context', wikiWrap));
+  }
+
+  if (report.wikipedia_background && report.wikipedia_background.trim().length > 0) {
+    var wbWrap = el('div', {});
+    wbWrap.appendChild(el('div', { class: 'wiki-overview', text: report.wikipedia_background }));
+    wbWrap.appendChild(el('p', { class: 'hint', text: 'Model summary of Wikipedia context. Not citation-verified.' }));
+    doc.appendChild(sectionNode('Subject Overview (Wikipedia context)', wbWrap));
+  }
+
+  doc.appendChild(sectionNode('Biography (news-grounded)', claimListNode(report.biography)));
+  doc.appendChild(sectionNode('Career History (news-grounded)', claimListNode(report.career_history)));
+
+  var sentimentWrap = el('div', {});
+  sentimentWrap.appendChild(el('p', { text: 'Overall: ' + (report.sentiment ? report.sentiment.overall : 'unclear') }));
+  sentimentWrap.appendChild(el('div', { text: 'Positive drivers' }));
+  sentimentWrap.appendChild(claimListNode(report.sentiment ? report.sentiment.positive_drivers : []));
+  sentimentWrap.appendChild(el('div', { text: 'Negative drivers' }));
+  sentimentWrap.appendChild(claimListNode(report.sentiment ? report.sentiment.negative_drivers : []));
+  doc.appendChild(sectionNode('Sentiment Analysis', sentimentWrap));
+
+  var riskWrap = el('div', {});
+  if (report.risk_findings && report.risk_findings.length > 0) {
+    for (var i = 0; i < report.risk_findings.length; i++) { riskWrap.appendChild(riskCardNode(report.risk_findings[i])); }
+  } else {
+    riskWrap.appendChild(el('p', { text: 'None found in evidence.' }));
+  }
+  doc.appendChild(sectionNode('Risk and Red Flag Review', riskWrap));
+
+  var timelineWrap = el('div', {});
+  if (report.timeline && report.timeline.length > 0) {
+    for (var j = 0; j < report.timeline.length; j++) { timelineWrap.appendChild(timelineRowNode(report.timeline[j])); }
+  } else {
+    timelineWrap.appendChild(el('p', { text: 'None found in evidence.' }));
+  }
+  doc.appendChild(sectionNode('Timeline', timelineWrap));
+
+  var gapsWrap = el('div', {});
+  if (report.contradictions_and_gaps && report.contradictions_and_gaps.length > 0) {
+    for (var k = 0; k < report.contradictions_and_gaps.length; k++) {
+      gapsWrap.appendChild(el('p', { text: report.contradictions_and_gaps[k] }));
+    }
+  } else {
+    gapsWrap.appendChild(el('p', { text: 'None noted.' }));
+  }
+  doc.appendChild(sectionNode('Contradictions and Data Gaps', gapsWrap));
+  doc.appendChild(sectionNode('Confidence Assessment', el('p', { text: report.confidence_assessment || '' })));
+  doc.appendChild(el('div', { class: 'disclaimer', text: 'Claims marked UNVERIFIED were produced by the model without a citation this system could confirm against the retrieved evidence set. They are shown, not deleted - treat them as unverified until checked manually. This report reflects only the article set retrieved at generation time and is not a determination of guilt or wrongdoing.' }));
+
+  reader.appendChild(doc);
+}
+
+// ---- init ----
+updateAccessStatus();
+loadRecent();
+
+var initialReportId = getReportIdFromUrl();
+if (initialReportId) { loadReportById(initialReportId); }
+
+</script>
+</body>
+</html>

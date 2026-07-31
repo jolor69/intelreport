@@ -1,0 +1,19 @@
+name = "intel-report-app"
+main = "src/index.ts"
+compatibility_date = "2026-01-01"
+
+# After running `wrangler d1 create intel-report-db`, paste the returned
+# database_id below. This is a placeholder — the deploy will fail without it.
+[[d1_databases]]
+binding = "DB"
+database_name = "intel-report-db"
+database_id = "24c84131-c4dd-4e98-a986-5d92039100c7"
+
+# Secrets (set via `wrangler secret put <NAME>`, never committed here):
+#   NEWSDATA_API_KEY   - newsdata.io API key
+#   OPENROUTER_API_KEY - OpenRouter API key
+#   ADMIN_KEY          - shared secret required to hit /api/admin/* routes
+#
+# Optional plain var (safe to keep in this file):
+[vars]
+OPENROUTER_MODEL = "deepseek/deepseek-chat"
