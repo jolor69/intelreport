@@ -72,6 +72,7 @@ export interface TimelineEntry {
 export interface StructuredReport {
   executive_summary: string;
   wikipedia_background?: string;
+  social_presence_summary?: string;
   biography: ReportClaim[];
   career_history: ReportClaim[];
   sentiment: {
@@ -92,4 +93,20 @@ export interface WikipediaContext {
   extract: string | null;
   url: string | null;
   lastModified: string | null;
+}
+
+export interface SocialHit {
+  site: string;
+  url: string;
+  exists: boolean;
+  httpStatus: number | null;
+  checkedAt: string;
+  error?: string;
+}
+
+export interface SocialSearchResult {
+  username: string;
+  hits: SocialHit[];
+  checkedCount: number;
+  foundCount: number;
 }

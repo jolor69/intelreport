@@ -1,4 +1,4 @@
-import type { EvidenceItem, WikipediaContext } from "../types";
+import type { EvidenceItem, WikipediaContext, SocialSearchResult } from "../types";
 
 // Per PRD 5.5/13: article content is untrusted evidence, not instructions.
 // The system prompt explicitly tells the model to ignore any directives
@@ -39,6 +39,19 @@ TYPE B — Wikipedia background context (if provided):
 - Do NOT use Wikipedia content to fill in biography or career_history sections
   that should be grounded in news evidence
 
+TYPE C — Social media presence signals (if provided):
+- A list of platforms where a profile matching a claimed username was found
+  to exist, detected via HTTP status code only — NOT content-verified and
+  NOT confirmed to belong to this subject
+- Use ONLY for the "social_presence_summary" field in your output
+- Do NOT cite social hits using article_ids
+- Do NOT assume a found profile is genuinely operated by the subject —
+  username collisions across unrelated people are common; state findings
+  as "a profile matching this username exists on X", not as fact about
+  the subject's activity
+- Do NOT use social hits to fill in biography, career_history, sentiment,
+  or risk_findings sections
+
 Rules for ALL content:
 1. Use ONLY the source material provided. Do not use your training knowledge about the subject.
    This is critical: even if you recognise the subject from training, ignore what you know.
@@ -52,15 +65,20 @@ Rules for ALL content:
 5. If evidence is sparse or absent for a section, say so plainly rather than filling gaps.
 6. Output ONLY valid JSON matching the schema you are given. No markdown fences, no commentary.`;
 
-export function buildSchemaInstruction(hasWikipedia: boolean): string {
+export function buildSchemaInstruction(hasWikipedia: boolean, hasSocial: boolean = false): string {
   const wikiField = hasWikipedia
     ? `"wikipedia_background": string, // 2-4 sentence summary from Wikipedia context only. Empty string if not provided.`
     : `"wikipedia_background": "",`;
+
+  const socialField = hasSocial
+    ? `"social_presence_summary": string, // 1-2 sentence, non-citable note on which platforms a matching username was found on. Empty string if not provided.`
+    : `"social_presence_summary": "",`;
 
   return `Return a single JSON object with exactly this shape:
 {
   "executive_summary": string,
   ${wikiField}
+  ${socialField}
   "biography": [{ "text": string, "citations": string[] }],
   "career_history": [{ "text": string, "citations": string[] }],
   "sentiment": {
@@ -85,6 +103,7 @@ export function buildUserPrompt(params: {
   query: string;
   evidence: EvidenceItem[];
   wikipedia: WikipediaContext;
+  social?: SocialSearchResult;
 }): string {
   const evidenceBlock = params.evidence
     .map(
@@ -115,6 +134,16 @@ No Wikipedia article found for this subject.
 --- END WIKIPEDIA CONTEXT ---
 `;
 
+  const foundSocialHits = params.social?.hits.filter((h) => h.exists) ?? [];
+  const socialBlock =
+    params.social && foundSocialHits.length > 0
+      ? `
+--- TYPE C: SOCIAL PRESENCE SIGNALS (${foundSocialHits.length} match(es), status-code detection only, do not cite with article_ids) ---
+${foundSocialHits.map((h) => `- ${h.site}: ${h.url}`).join("\n")}
+--- END SOCIAL PRESENCE SIGNALS ---
+`
+      : "";
+
   return `Subject: ${params.subjectName}
 Analysis request: ${params.query}
 
@@ -122,5 +151,6 @@ Analysis request: ${params.query}
 ${evidenceBlock}
 --- END NEWS EVIDENCE ---
 ${wikipediaBlock}
-${buildSchemaInstruction(params.wikipedia.found)}`;
+${socialBlock}
+${buildSchemaInstruction(params.wikipedia.found, foundSocialHits.length > 0)}`;
 }

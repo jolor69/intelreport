@@ -1,4 +1,4 @@
--- Vertical slice schema. Kept in sync with migrations 001-003 applied
+-- Vertical slice schema. Kept in sync with migrations 001-004 applied
 -- to the live database. If you're setting up fresh, this file alone
 -- is sufficient — no need to also run migration_00X files afterward.
 
@@ -46,6 +46,7 @@ CREATE TABLE IF NOT EXISTS reports (
   report_json TEXT,      -- structured report (sections + citations + flags)
   report_markdown TEXT,  -- rendered human-readable version
   wikipedia_json TEXT,   -- Wikipedia background context, if found
+  social_json TEXT,      -- Social media username presence signals, if checked
   flagged_claim_count INTEGER NOT NULL DEFAULT 0,
   error_message TEXT,
   created_at TEXT NOT NULL

@@ -1,4 +1,4 @@
-import type { Env, StructuredReport, WikipediaContext } from "../types";
+import type { Env, StructuredReport, WikipediaContext, SocialSearchResult } from "../types";
 import { newId, nowIso } from "../util/dedupe";
 
 export interface SavedReport {
@@ -11,6 +11,7 @@ export interface SavedReport {
   report_json: string | null;
   report_markdown: string | null;
   wikipedia_json: string | null;
+  social_json: string | null;
   flagged_claim_count: number;
   error_message: string | null;
   created_at: string;
@@ -28,6 +29,7 @@ export async function saveReport(
     markdown?: string;
     flaggedClaimCount: number;
     wikipedia?: WikipediaContext;
+    social?: SocialSearchResult;
     errorMessage?: string;
   }
 ): Promise<string> {
@@ -35,8 +37,8 @@ export async function saveReport(
   await env.DB.prepare(
     `INSERT INTO reports
      (id, subject_name, query, status, model, article_ids_json, report_json,
-      report_markdown, wikipedia_json, flagged_claim_count, error_message, created_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      report_markdown, wikipedia_json, social_json, flagged_claim_count, error_message, created_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
   )
     .bind(
       id,
@@ -48,6 +50,7 @@ export async function saveReport(
       params.report ? JSON.stringify(params.report) : null,
       params.markdown ?? null,
       params.wikipedia ? JSON.stringify(params.wikipedia) : null,
+      params.social ? JSON.stringify(params.social) : null,
       params.flaggedClaimCount,
       params.errorMessage ?? null,
       nowIso()

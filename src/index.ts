@@ -3,6 +3,7 @@ import { fetchApifyArticles, normalizeApifyArticles } from "./providers/apify";
 import { upsertArticles, searchArticles } from "./db/articles";
 import { getReport, listReports } from "./db/reports";
 import { generateReport } from "./report/pipeline";
+import { checkUsername } from "./providers/social";
 import { jsonResponse } from "./util/dedupe";
 
 const ALLOWED_ORIGIN = "*";
@@ -106,6 +107,7 @@ export default {
           subject_name?: string;
           query?: string;
           max_articles?: number;
+          username?: string;
         };
         if (!body.subject_name) {
           return withCors(jsonResponse({ error: "subject_name is required" }, 400));
@@ -114,8 +116,28 @@ export default {
           subjectName: body.subject_name,
           query: body.query ?? `Generate a profile and risk report on ${body.subject_name}`,
           maxArticles: body.max_articles,
+          username: body.username,
         });
         return withCors(jsonResponse(result, result.status === "failed" ? 502 : 200));
+      }
+
+      // POST /api/social-search  { "username": "..." }
+      // Ungated (no admin/report key) — costs no LLM tokens or ingestion
+      // budget, just outbound subrequests to ~50 external sites. The
+      // username format check below is load-bearing: it's what stops this
+      // endpoint being used as an open fetch proxy via {username}
+      // substitution into the site URL templates.
+      if (pathname === "/api/social-search" && req.method === "POST") {
+        const body = (await req.json()) as { username?: string };
+        const username = (body.username ?? "").trim();
+        if (!username) {
+          return withCors(jsonResponse({ error: "username is required" }, 400));
+        }
+        if (!/^[a-zA-Z0-9._-]{1,50}$/.test(username)) {
+          return withCors(jsonResponse({ error: "invalid username format" }, 400));
+        }
+        const result = await checkUsername(username);
+        return withCors(jsonResponse(result));
       }
 
       // GET /api/reports?limit=20
@@ -136,6 +158,7 @@ export default {
             report_json: report.report_json ? JSON.parse(report.report_json) : null,
             article_ids: report.article_ids_json ? JSON.parse(report.article_ids_json) : [],
             wikipedia: report.wikipedia_json ? JSON.parse(report.wikipedia_json) : null,
+            social: report.social_json ? JSON.parse(report.social_json) : null,
           })
         );
       }

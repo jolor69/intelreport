@@ -50,7 +50,8 @@ export function runCitationCheck(
 export function renderMarkdown(
   report: StructuredReport,
   subjectName: string,
-  wikipedia?: import("../types").WikipediaContext
+  wikipedia?: import("../types").WikipediaContext,
+  social?: import("../types").SocialSearchResult
 ): string {
   const flag = (f?: boolean) => (f ? " ⚠️ UNSOURCED — no valid citation, verify manually" : "");
   const claimLines = (items: ReportClaim[]) =>
@@ -103,12 +104,23 @@ ${wikiBackground}
 `
       : "";
 
+  const foundSocialHits = social?.hits.filter((h) => h.exists) ?? [];
+  const socialSection =
+    foundSocialHits.length > 0
+      ? `## Social Media Presence (unverified)
+> Detected via HTTP status-code checks only — not content-verified, not confirmed to belong to this subject. Username collisions across unrelated people are common.
+
+${foundSocialHits.map((h) => `- [${h.site}](${h.url})`).join("\n")}
+
+`
+      : "";
+
   return `# Subject Report: ${subjectName}
 
 ## Executive Summary
 ${report.executive_summary}
 
-${wikiSection}${wikiBackgroundSection}## Biography (news-evidence grounded)
+${wikiSection}${wikiBackgroundSection}${socialSection}## Biography (news-evidence grounded)
 ${claimLines(report.biography)}
 
 ## Career History (news-evidence grounded)

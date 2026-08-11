@@ -143,6 +143,15 @@
   .wiki-source a { color: #5c6472; }
   .wiki-text { font-size: 13.5px; line-height: 1.6; color: #3a3620; }
   .wiki-overview { background: #f0ead8; border: 1px dashed #c8bfa0; border-radius: 3px; padding: 10px 14px; font-size: 13.5px; line-height: 1.6; color: #3a3620; margin-bottom: 8px; }
+  .social-hit { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 4px 0; font-size: 12px; border-bottom: 1px dashed var(--line); }
+  .social-hit.found a { color: var(--green-text); }
+  .social-hit.miss { color: var(--slate-dim); }
+  .social-pill { font-family: 'IBM Plex Mono', monospace; font-size: 10px; letter-spacing: 0.05em; text-transform: uppercase; padding: 1px 6px; border-radius: 2px; flex-shrink: 0; }
+  .social-pill-found { background: #223324; color: #7bc47f; }
+  .social-pill-miss { background: #2c3542; color: #5c6472; }
+  .social-box { background: #eee8d5; border: 1px solid #c8bfa0; border-left: 3px solid #8a7a55; border-radius: 3px; padding: 12px 14px; margin-bottom: 10px; }
+  .social-box a { color: #5c6472; }
+  .social-box-list { display: flex; flex-direction: column; gap: 4px; font-size: 13.5px; }
   .disclaimer { margin-top: 30px; padding-top: 14px; border-top: 1px dashed var(--paper-line); font-size: 11px; color: #7a7256; line-height: 1.5; }
   .loading { font-family: 'IBM Plex Mono', monospace; color: var(--slate); text-align: center; padding: 60px 0; }
 
@@ -208,6 +217,8 @@
       <textarea id="reportQuery" placeholder="Generate a profile and risk report"></textarea>
       <label for="maxArticles">Max articles (hard-capped at 8 by the backend)</label>
       <input id="maxArticles" type="number" min="1" max="8" value="8">
+      <label for="knownUsername">Known username (optional)</label>
+      <input id="knownUsername" type="text" placeholder="e.g. same handle used across platforms">
       <button id="generateBtn" class="primary" type="button">Generate report</button>
       <div id="generateError"></div>
     </div>
@@ -218,6 +229,16 @@
       <div class="panel-desc">Check what the corpus has before spending a report key on it.</div>
       <button id="previewBtn" class="secondary" type="button">Preview articles for subject</button>
       <div id="previewList" class="preview-list"></div>
+    </div>
+
+    <!-- USERNAME SEARCH -->
+    <div class="panel" id="social-search">
+      <h2>Username Search</h2>
+      <div class="panel-desc">Check ~35 major platforms for a matching username (HTTP status-code detection only - not identity-verified, no key required).</div>
+      <label for="socialUsernameInput">Username</label>
+      <input id="socialUsernameInput" type="text" placeholder="e.g. johndoe">
+      <button id="socialSearchBtn" class="secondary" type="button">Search platforms</button>
+      <div id="socialSearchResults" class="preview-list"></div>
     </div>
 
     <!-- INGEST - admin only, collapsed by default -->
@@ -447,6 +468,47 @@ document.getElementById('previewBtn').addEventListener('click', function () {
   });
 });
 
+// ---- username search ----
+document.getElementById('socialSearchBtn').addEventListener('click', function () {
+  var username = document.getElementById('socialUsernameInput').value.trim();
+  var out = document.getElementById('socialSearchResults');
+  var btn = document.getElementById('socialSearchBtn');
+  out.textContent = '';
+  if (!username) {
+    out.appendChild(el('div', { class: 'hint', text: 'Enter a username first.' }));
+    return;
+  }
+  btn.disabled = true;
+  btn.textContent = 'Searching...';
+  out.appendChild(el('div', { class: 'hint', text: 'Checking platforms...' }));
+  apiFetch('/api/social-search', {
+    method: 'POST',
+    body: JSON.stringify({ username: username })
+  }).then(function (data) {
+    btn.disabled = false;
+    btn.textContent = 'Search platforms';
+    out.textContent = '';
+    out.appendChild(el('div', { class: 'hint', text: data.foundCount + ' of ' + data.checkedCount + ' platform(s) matched' }));
+    for (var i = 0; i < data.hits.length; i++) {
+      var h = data.hits[i];
+      var row = el('div', { class: 'social-hit ' + (h.exists ? 'found' : 'miss') });
+      if (h.exists) {
+        row.appendChild(el('a', { href: h.url, target: '_blank', text: h.site }));
+        row.appendChild(el('span', { class: 'social-pill social-pill-found', text: 'FOUND' }));
+      } else {
+        row.appendChild(el('span', { text: h.site }));
+        row.appendChild(el('span', { class: 'social-pill social-pill-miss', text: 'not found' }));
+      }
+      out.appendChild(row);
+    }
+  }).catch(function (err) {
+    btn.disabled = false;
+    btn.textContent = 'Search platforms';
+    out.textContent = '';
+    out.appendChild(el('div', { class: 'error-banner', text: 'Search failed: ' + err.message }));
+  });
+});
+
 // ---- ingest ----
 document.getElementById('ingestBtn').addEventListener('click', function () {
   var q = document.getElementById('ingestQ').value.trim();
@@ -505,6 +567,8 @@ document.getElementById('generateBtn').addEventListener('click', function () {
 
   var body = { subject_name: subject, max_articles: maxArticles };
   if (query) body.query = query;
+  var knownUsername = document.getElementById('knownUsername').value.trim();
+  if (knownUsername) body.username = knownUsername;
 
   apiFetch('/api/reports', {
     method: 'POST',
@@ -734,6 +798,29 @@ function renderResult(data, subject) {
     wbWrap.appendChild(el('div', { class: 'wiki-overview', text: report.wikipedia_background }));
     wbWrap.appendChild(el('p', { class: 'hint', text: 'Model summary of Wikipedia context. Not citation-verified.' }));
     doc.appendChild(sectionNode('Subject Overview (Wikipedia context)', wbWrap));
+  }
+
+  var social = data.social || null;
+  var socialHits = social && social.hits ? social.hits.filter(function (h) { return h.exists; }) : [];
+  if (socialHits.length > 0) {
+    var socialWrap = el('div', {});
+    var socialBox = el('div', { class: 'social-box' });
+    socialBox.appendChild(el('div', { class: 'wiki-label', text: 'Social Media Presence (unverified)' }));
+    var socialList = el('div', { class: 'social-box-list' });
+    for (var si = 0; si < socialHits.length; si++) {
+      socialList.appendChild(el('a', { href: socialHits[si].url, target: '_blank', text: socialHits[si].site }));
+    }
+    socialBox.appendChild(socialList);
+    socialWrap.appendChild(socialBox);
+    socialWrap.appendChild(el('p', { class: 'hint', text: 'Detected via HTTP status-code checks only - not content-verified, not confirmed to belong to this subject. Username collisions across unrelated people are common.' }));
+    doc.appendChild(sectionNode('Social Media Presence', socialWrap));
+  }
+
+  if (report.social_presence_summary && report.social_presence_summary.trim().length > 0) {
+    var spWrap = el('div', {});
+    spWrap.appendChild(el('div', { class: 'wiki-overview', text: report.social_presence_summary }));
+    spWrap.appendChild(el('p', { class: 'hint', text: 'Model summary of social presence signals. Not citation-verified.' }));
+    doc.appendChild(sectionNode('Social Presence Summary', spWrap));
   }
 
   doc.appendChild(sectionNode('Biography (news-grounded)', claimListNode(report.biography)));

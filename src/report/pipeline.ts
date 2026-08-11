@@ -1,10 +1,11 @@
-import type { Env, StructuredReport, EvidenceItem, WikipediaContext } from "../types";
+import type { Env, StructuredReport, EvidenceItem, WikipediaContext, SocialSearchResult } from "../types";
 import { searchArticles } from "../db/articles";
 import { saveReport } from "../db/reports";
 import { callOpenRouter } from "../llm/openrouter";
 import { SYSTEM_PROMPT, buildUserPrompt } from "./prompts";
 import { runCitationCheck, renderMarkdown } from "./citationCheck";
 import { fetchWikipediaContext } from "../providers/wikipedia";
+import { checkUsername } from "../providers/social";
 import { truncate } from "../util/dedupe";
 
 // Hard cap, not a suggestion. This is what keeps a single-stage synthesis
@@ -19,6 +20,7 @@ export interface GenerateReportParams {
   subjectName: string;
   query: string;
   maxArticles?: number;
+  username?: string;
 }
 
 export interface GenerateReportResult {
@@ -30,6 +32,7 @@ export interface GenerateReportResult {
   markdown?: string;
   report?: StructuredReport;
   wikipedia?: WikipediaContext;
+  social?: SocialSearchResult;
   errorMessage?: string;
 }
 
@@ -45,11 +48,14 @@ export async function generateReport(
 ): Promise<GenerateReportResult> {
   const cap = Math.min(params.maxArticles ?? MAX_ARTICLES, MAX_ARTICLES);
 
-  // Fetch Wikipedia and news articles in parallel — no reason to wait for
-  // one before starting the other, and Wikipedia adds ~200-400ms latency.
-  const [articles, wikipedia] = await Promise.all([
+  // Fetch Wikipedia, news articles, and (if a username was supplied) social
+  // presence checks in parallel — no reason to wait for one before starting
+  // another. checkUsername never throws (same contract as
+  // fetchWikipediaContext), so it's safe to include unguarded here.
+  const [articles, wikipedia, social] = await Promise.all([
     searchArticles(env, params.subjectName, cap),
     fetchWikipediaContext(params.subjectName),
+    params.username ? checkUsername(params.username) : Promise.resolve(undefined),
   ]);
 
   if (articles.length === 0) {
@@ -65,6 +71,7 @@ export async function generateReport(
         articleIds: [],
         flaggedClaimCount: 0,
         wikipedia,
+        social,
       });
       return {
         reportId,
@@ -72,6 +79,7 @@ export async function generateReport(
         articleCount: 0,
         flaggedClaimCount: 0,
         wikipediaFound: false,
+        social,
         markdown: `# Subject Report: ${params.subjectName}\n\nNo articles matched this subject in the current corpus and no Wikipedia article was found. Ingest more sources or broaden the query before regenerating.`,
       };
     }
@@ -94,6 +102,7 @@ export async function generateReport(
     query: params.query,
     evidence,
     wikipedia,
+    social,
   });
 
   let raw: string;
@@ -112,6 +121,7 @@ export async function generateReport(
       articleIds: [...validIds],
       flaggedClaimCount: 0,
       wikipedia,
+      social,
       errorMessage,
     });
     return {
@@ -120,6 +130,7 @@ export async function generateReport(
       articleCount: articles.length,
       flaggedClaimCount: 0,
       wikipediaFound: wikipedia.found,
+      social,
       errorMessage,
     };
   }
@@ -139,6 +150,7 @@ export async function generateReport(
       articleIds: [...validIds],
       flaggedClaimCount: 0,
       wikipedia,
+      social,
       errorMessage,
     });
     return {
@@ -147,12 +159,13 @@ export async function generateReport(
       articleCount: articles.length,
       flaggedClaimCount: 0,
       wikipediaFound: wikipedia.found,
+      social,
       errorMessage,
     };
   }
 
   const { report: checked, flaggedCount } = runCitationCheck(parsed, validIds);
-  const markdown = renderMarkdown(checked, params.subjectName, wikipedia);
+  const markdown = renderMarkdown(checked, params.subjectName, wikipedia, social);
 
   const reportId = await saveReport(env, {
     subject_name: params.subjectName,
@@ -164,6 +177,7 @@ export async function generateReport(
     markdown,
     flaggedClaimCount: flaggedCount,
     wikipedia,
+    social,
   });
 
   return {
@@ -175,5 +189,6 @@ export async function generateReport(
     markdown,
     report: checked,
     wikipedia,
+    social,
   };
 }
